@@ -1,0 +1,570 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Game Memancing Listrik Pintar - Kelas 9</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Fredoka', sans-serif;
+            margin: 0;
+            overflow: hidden;
+            background-color: #87CEEB; /* Sky blue fallback */
+        }
+        
+        #game-container {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            background: linear-gradient(to bottom, #87CEEB 0%, #1E90FF 100%);
+            overflow: hidden;
+            cursor: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.5 2.5L12.5 16.5M12.5 16.5C12.5 18 10.5 20 9 18.5M12.5 16.5C12.5 18 14.5 20 16 18.5"/></svg>') 16 16, crosshair;
+        }
+
+        /* Bubbles animation */
+        .bubble {
+            position: absolute;
+            bottom: -50px;
+            background-color: rgba(255, 255, 255, 0.2);
+            border-radius: 50%;
+            animation: rise 10s infinite ease-in;
+            pointer-events: none;
+        }
+        @keyframes rise {
+            0% { bottom: -50px; transform: translateX(0); }
+            50% { transform: translateX(50px); }
+            100% { bottom: 110%; transform: translateX(-50px); }
+        }
+
+        /* Modal Styles */
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 50;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.6);
+            align-items: center;
+            justify-content: center;
+        }
+
+        .modal-content {
+            background-color: white;
+            padding: 2rem;
+            border-radius: 1rem;
+            max-width: 600px;
+            width: 90%;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+            position: relative;
+            animation: popIn 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            border: 4px solid #3b82f6;
+        }
+
+        @keyframes popIn {
+            from { transform: scale(0.8); opacity: 0; }
+            to { transform: scale(1); opacity: 1; }
+        }
+
+        .option-btn {
+            display: block;
+            width: 100%;
+            text-align: left;
+            padding: 1rem;
+            margin: 0.5rem 0;
+            background-color: #eff6ff;
+            border: 2px solid #bfdbfe;
+            border-radius: 0.5rem;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-weight: 600;
+            color: #1e3a8a;
+        }
+
+        .option-btn:hover {
+            background-color: #dbeafe;
+            border-color: #3b82f6;
+            transform: translateX(5px);
+        }
+
+        .option-btn.correct {
+            background-color: #dcfce7;
+            border-color: #22c55e;
+            color: #14532d;
+        }
+
+        .option-btn.wrong {
+            background-color: #fee2e2;
+            border-color: #ef4444;
+            color: #7f1d1d;
+        }
+
+        /* UI Overlay */
+        #ui-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            padding: 1rem;
+            pointer-events: none; /* Allows clicks to pass through to canvas */
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            z-index: 20;
+        }
+        
+        .score-board {
+            background: rgba(255, 255, 255, 0.9);
+            padding: 0.5rem 1.5rem;
+            border-radius: 2rem;
+            font-size: 1.5rem;
+            font-weight: bold;
+            color: #ea580c;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            border: 3px solid white;
+            margin-bottom: 0.5rem;
+        }
+
+        #feedback-msg {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 3rem;
+            font-weight: bold;
+            color: white;
+            text-shadow: 2px 2px 0 #000;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+
+        .math-text {
+            font-family: 'Times New Roman', serif;
+            font-style: italic;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="game-container">
+        <!-- Background Elements -->
+        <div id="bubbles-container"></div>
+        
+        <!-- Canvas for Game -->
+        <canvas id="gameCanvas"></canvas>
+
+        <!-- UI Overlay -->
+        <div id="ui-layer">
+            <div>
+                <div class="score-board">
+                    🏆 Skor: <span id="score">0</span>
+                </div>
+                <div class="score-board" style="color: #0284c7;">
+                    🐟 Ikan: <span id="fish-count">10</span>/10
+                </div>
+            </div>
+            <!-- Restart Button Removed as per request -->
+        </div>
+
+        <!-- Feedback Message -->
+        <div id="feedback-msg">Benar! +20</div>
+    </div>
+
+    <!-- Start Screen Modal -->
+    <div id="start-modal" class="modal" style="display: flex;">
+        <div class="modal-content text-center">
+            <h1 class="text-3xl font-bold text-blue-600 mb-4">🎣 Mancing Listrik Pintar</h1>
+            <p class="text-gray-600 mb-6">Tangkap ikan untuk menjawab soal Fisika!</p>
+            
+            <div class="grid grid-cols-3 gap-4 mb-6 text-sm">
+                <div class="bg-yellow-100 p-2 rounded border border-yellow-300">
+                    <div class="text-2xl">🐠</div>
+                    <div class="font-bold">Mudah</div>
+                    <div>10 Poin</div>
+                </div>
+                <div class="bg-blue-100 p-2 rounded border border-blue-300">
+                    <div class="text-2xl">🐟</div>
+                    <div class="font-bold">Sedang</div>
+                    <div>20 Poin</div>
+                </div>
+                <div class="bg-red-100 p-2 rounded border border-red-300">
+                    <div class="text-2xl">🐡</div>
+                    <div class="font-bold">Sulit</div>
+                    <div>30 Poin</div>
+                </div>
+            </div>
+
+            <button onclick="startGame()" class="bg-blue-600 text-white px-8 py-3 rounded-full font-bold text-xl hover:bg-blue-700 transform hover:scale-105 transition shadow-lg w-full">
+                Mulai Memancing!
+            </button>
+        </div>
+    </div>
+
+    <!-- Question Modal -->
+    <div id="question-modal" class="modal">
+        <div class="modal-content">
+            <div class="flex justify-between items-center mb-4 border-b pb-2">
+                <span id="q-difficulty" class="px-3 py-1 rounded-full text-xs font-bold bg-blue-100 text-blue-600">Sedang</span>
+                <span id="q-points" class="font-bold text-amber-500">20 Poin</span>
+            </div>
+            
+            <h2 id="q-text" class="text-xl font-bold text-gray-800 mb-6 leading-relaxed">Pertanyaan disini...</h2>
+            
+            <div id="options-container">
+                <!-- Buttons injected via JS -->
+            </div>
+        </div>
+    </div>
+
+    <!-- End Game Modal -->
+    <div id="end-modal" class="modal">
+        <div class="modal-content text-center">
+            <h2 class="text-3xl font-bold text-gray-800 mb-2">Permainan Selesai!</h2>
+            <p class="text-gray-500 mb-6">Kamu telah menangkap semua ikan.</p>
+            
+            <div class="text-6xl font-bold text-amber-500 mb-2" id="final-score">0</div>
+            <p class="text-sm font-bold text-gray-400 mb-8">SKOR AKHIR</p>
+
+            <p id="performance-msg" class="text-lg text-blue-800 font-semibold mb-6"></p>
+            
+            <!-- This button reloads the page, which is a foolproof way to restart -->
+            <button onclick="location.reload()" class="bg-green-500 text-white px-6 py-2 rounded-lg font-bold hover:bg-green-600 transition">
+                Main Lagi
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // --- DATA SOAL ---
+        const questionsDB = {
+            easy: [ // 10 Poin - Konsep Dasar & Satuan
+                { q: "Satuan Internasional (SI) untuk Energi Listrik adalah...", options: ["Watt", "Joule", "Ampere", "Volt"], answer: 1 },
+                { q: "Alat untuk memutus arus otomatis saat terjadi korsleting adalah...", options: ["Sakelar", "Sekering (Fuse)", "Resistor", "Transformator"], answer: 1 },
+                { q: "Rumus daya listrik jika diketahui Tegangan (V) dan Arus (I) adalah...", options: ["P = V / I", "P = V x I", "P = I² x R", "P = V² / R"], answer: 1 },
+                { q: "Pada rangkaian seri, besaran yang nilainya SAMA di setiap titik adalah...", options: ["Tegangan (V)", "Arus (I)", "Hambatan (R)", "Daya (P)"], answer: 1 },
+                { q: "Benda yang TIDAK dapat menghantarkan arus listrik disebut...", options: ["Konduktor", "Isolator", "Semikonduktor", "Resistor"], answer: 1 },
+                { q: "Satuan Hambatan Listrik adalah...", options: ["Volt", "Ampere", "Ohm", "Watt"], answer: 2 },
+                { q: "Alat untuk mengukur kuat arus listrik disebut...", options: ["Voltmeter", "Amperemeter", "Ohmmeter", "Wattmeter"], answer: 1 },
+                { q: "Sumber arus searah (DC) contohnya adalah...", options: ["PLN", "Baterai", "Generator AC", "Dinamo Sepeda"], answer: 1 },
+                { q: "Muatan listrik yang mengalir per satuan waktu disebut...", options: ["Tegangan", "Kuat Arus", "Hambatan", "Energi"], answer: 1 },
+                { q: "Simbol untuk tegangan listrik adalah...", options: ["I", "R", "V", "P"], answer: 2 }
+            ],
+            medium: [ // 20 Poin - Perhitungan Sederhana & Logika Rangkaian
+                { q: "Lampu 220V/40W menyala selama 2 jam. Energinya adalah...", options: ["80 Wh", "440 Wh", "8800 Wh", "80 Joule"], answer: 0 },
+                { q: "3 hambatan (2Ω, 3Ω, 6Ω) dipasang Paralel. Hambatan penggantinya...", options: ["1 Ω", "11 Ω", "0,5 Ω", "2 Ω"], answer: 0 },
+                { q: "Setrika menarik arus 2 A pada tegangan 220 V. Dayanya adalah...", options: ["110 Watt", "222 Watt", "440 Watt", "4400 Watt"], answer: 2 },
+                { q: "Jika tegangan 12V dihubungkan dengan hambatan 4Ω, arus yang mengalir...", options: ["48 A", "3 A", "0,33 A", "16 A"], answer: 1 },
+                { q: "Pada rangkaian paralel, jika satu lampu putus, maka lampu lain...", options: ["Ikut mati", "Tetap menyala", "Menyala lebih terang", "Meledak"], answer: 1 },
+                { q: "Hukum Ohm dirumuskan sebagai...", options: ["V = I / R", "I = V x R", "R = V / I", "R = I / V"], answer: 2 },
+                { q: "Lampu A (10W) dan Lampu B (20W) dipasang Seri. Lampu mana yang lebih terang?", options: ["Lampu A", "Lampu B", "Sama terang", "Tidak menyala"], answer: 1 },
+                { q: "Energi 3600 Joule setara dengan...", options: ["1 Wh", "10 Wh", "1 kWh", "36 Watt"], answer: 0 },
+                { q: "Untuk menaikkan hambatan kawat, kita bisa...", options: ["Memperpendek kawat", "Memperbesar luas penampang", "Memperpanjang kawat", "Mendinginkan kawat"], answer: 2 },
+                { q: "Elemen pemanas 100 Watt digunakan 5 menit. Energi kalornya...", options: ["500 J", "30.000 J", "12.000 J", "20 J"], answer: 1 } // 100 * 5 * 60 = 30000
+            ],
+            hard: [ // 30 Poin - Analisis Kompleks & Studi Kasus
+                { q: "4 Lampu (20W) nyala 10 jam + 1 TV (100W) nyala 4 jam. Tarif Rp1.500/kWh. Biaya 1 hari?", options: ["Rp 1.500", "Rp 1.800", "Rp 2.000", "Rp 2.500"], answer: 1 },
+                { q: "Dua lampu identik dirangkai SERI. Jika satu putus, maka...", options: ["Lampu lain lebih terang", "Lampu lain tetap sama", "Lampu lain ikut mati", "Sekering putus"], answer: 2 },
+                { q: "Pemanas 20Ω dialiri arus 5A selama 1 menit. Kalor yang dihasilkan...", options: ["500 J", "30.000 J", "5.000 J", "100 J"], answer: 1 },
+                { q: "Rumus energi listrik jika diketahui R, I, dan t adalah...", options: ["W = V I t", "W = I² R t", "W = V² t / R", "Semua Benar"], answer: 3 },
+                { q: "Rumah memiliki daya 900VA. Jika tegangan 220V, MCB yang tepat adalah...", options: ["2 Ampere", "4 Ampere", "6 Ampere", "10 Ampere"], answer: 1 }, // 900/220 = 4.09
+                { q: "Pemasangan Voltmeter dan Amperemeter yang benar pada beban adalah...", options: ["Voltmeter Seri, Amperemeter Paralel", "Keduanya Seri", "Voltmeter Paralel, Amperemeter Seri", "Keduanya Paralel"], answer: 2 },
+                { q: "Jika kawat dipotong menjadi 2 bagian sama panjang, hambatan per bagian menjadi...", options: ["2x semula", "1/2 semula", "4x semula", "Tetap"], answer: 1 },
+                { q: "Biaya listrik bulan ini naik. Solusi penghematan yang SALAH adalah...", options: ["Ganti lampu LED", "Matikan TV saat tidur", "Mencabut colokan tak terpakai", "Sering menyalakan AC suhu terendah"], answer: 3 },
+                { q: "Sebuah Aki 12V menyimpan muatan 60 Ah. Energi totalnya adalah...", options: ["720 Watt", "720 Wh", "5 Wh", "50 Watt"], answer: 1 }, // 12 * 60 = 720 Wh
+                { q: "Hukum I Kirchhoff menyatakan bahwa...", options: ["Arus masuk = Arus keluar", "Tegangan masuk = Tegangan keluar", "Daya selalu konstan", "Energi tidak dapat dimusnahkan"], answer: 0 }
+            ]
+        };
+
+        // --- GAME ENGINE ---
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        let width, height;
+        let animationId;
+        let score = 0;
+        let fishCount = 10;
+        let gameActive = false;
+        
+        // Tracking used questions to ensure variety
+        let availableQuestions = {
+            easy: [...Array(questionsDB.easy.length).keys()],
+            medium: [...Array(questionsDB.medium.length).keys()],
+            hard: [...Array(questionsDB.hard.length).keys()]
+        };
+        
+        // Fish Objects
+        const fishes = [];
+        const fishEmojis = {
+            easy: ['🐠', '🐡', '🐟'],
+            medium: ['🦈', '🦑', '🐙'],
+            hard: ['🐳', '🐋', '🐬']
+        };
+
+        class Fish {
+            constructor() {
+                this.reset();
+            }
+
+            reset() {
+                // Determine difficulty randomly but weighted slightly
+                const rand = Math.random();
+                if (rand < 0.4) this.difficulty = 'easy'; // 40%
+                else if (rand < 0.7) this.difficulty = 'medium'; // 30%
+                else this.difficulty = 'hard'; // 30%
+
+                this.text = fishEmojis[this.difficulty][Math.floor(Math.random() * 3)];
+                this.size = this.difficulty === 'easy' ? 40 : (this.difficulty === 'medium' ? 60 : 90);
+                this.speed = this.difficulty === 'easy' ? 2 : (this.difficulty === 'medium' ? 3 : 4);
+                
+                // Position
+                this.y = Math.random() * (height - 100) + 50;
+                this.direction = Math.random() > 0.5 ? 1 : -1;
+                this.x = this.direction === 1 ? -100 : width + 100;
+                
+                this.points = this.difficulty === 'easy' ? 10 : (this.difficulty === 'medium' ? 20 : 30);
+            }
+
+            update() {
+                this.x += this.speed * this.direction;
+
+                // Reset if off screen
+                if ((this.direction === 1 && this.x > width + 100) || 
+                    (this.direction === -1 && this.x < -100)) {
+                    this.reset();
+                }
+            }
+
+            draw() {
+                ctx.save();
+                ctx.translate(this.x, this.y);
+                if (this.direction === -1) {
+                    ctx.scale(-1, 1); // Flip emoji if swimming left
+                }
+                ctx.font = `${this.size}px Arial`;
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(this.text, 0, 0);
+                ctx.restore();
+            }
+
+            isClicked(mx, my) {
+                // Simple hit box detection
+                const dist = Math.hypot(mx - this.x, my - this.y);
+                return dist < this.size / 1.5;
+            }
+        }
+
+        function resize() {
+            width = canvas.width = window.innerWidth;
+            height = canvas.height = window.innerHeight;
+        }
+
+        function initBubbles() {
+            const container = document.getElementById('bubbles-container');
+            container.innerHTML = '';
+            for(let i=0; i<20; i++) {
+                const b = document.createElement('div');
+                b.className = 'bubble';
+                b.style.width = Math.random() * 30 + 10 + 'px';
+                b.style.height = b.style.width;
+                b.style.left = Math.random() * 100 + '%';
+                b.style.animationDuration = Math.random() * 5 + 5 + 's';
+                b.style.animationDelay = Math.random() * 5 + 's';
+                container.appendChild(b);
+            }
+        }
+
+        function startGame() {
+            document.getElementById('start-modal').style.display = 'none';
+            resize();
+            window.addEventListener('resize', resize);
+            initBubbles();
+            
+            // Spawn 6 fishes initially
+            for(let i=0; i<6; i++) {
+                fishes.push(new Fish());
+            }
+
+            gameActive = true;
+            animate();
+            
+            // Add click listener
+            canvas.addEventListener('mousedown', handleClick);
+        }
+
+        // Reset function deleted as per user request
+
+        function animate() {
+            if (!gameActive) return;
+            
+            ctx.clearRect(0, 0, width, height);
+            
+            fishes.forEach(fish => {
+                fish.update();
+                fish.draw();
+            });
+
+            // Store ID to allow cancelling later
+            animationId = requestAnimationFrame(animate);
+        }
+
+        function handleClick(e) {
+            if (!gameActive) return;
+            const rect = canvas.getBoundingClientRect();
+            const mouseX = e.clientX - rect.left;
+            const mouseY = e.clientY - rect.top;
+
+            // Check if clicked a fish
+            for (let i = fishes.length - 1; i >= 0; i--) {
+                if (fishes[i].isClicked(mouseX, mouseY)) {
+                    catchFish(fishes[i], i);
+                    break; 
+                }
+            }
+        }
+
+        // --- QUIZ LOGIC ---
+        let currentFishIndex = -1;
+        let currentFishPoints = 0;
+
+        function catchFish(fish, index) {
+            gameActive = false; // Pause game loop
+            // No need to cancelAnimationFrame here, just stopping logic update is enough usually,
+            // but we rely on 'gameActive' flag in animate() loop.
+            
+            currentFishIndex = index;
+            currentFishPoints = fish.points;
+            
+            // Logic to get UNIQUE random question
+            let diff = fish.difficulty;
+            let poolIndices = availableQuestions[diff];
+
+            // If pool exhausted, reset it (allows repeat after full cycle)
+            if (poolIndices.length === 0) {
+                availableQuestions[diff] = [...Array(questionsDB[diff].length).keys()];
+                poolIndices = availableQuestions[diff];
+            }
+
+            // Pick random index from available indices
+            const randIndex = Math.floor(Math.random() * poolIndices.length);
+            const qIndex = poolIndices[randIndex];
+            
+            // Remove this index from available pool
+            availableQuestions[diff].splice(randIndex, 1);
+
+            // Show question
+            showQuestion(questionsDB[diff][qIndex], diff, fish.points);
+        }
+
+        function showQuestion(qData, difficulty, points) {
+            const modal = document.getElementById('question-modal');
+            const qText = document.getElementById('q-text');
+            const optionsContainer = document.getElementById('options-container');
+            const badgeDiff = document.getElementById('q-difficulty');
+            const badgePoints = document.getElementById('q-points');
+
+            // Set UI
+            qText.innerHTML = qData.q; // Allow HTML for math symbols
+            badgePoints.innerText = `${points} Poin`;
+            
+            // Translasi Difficulty
+            let diffLabel = "Sedang";
+            if (difficulty === 'easy') {
+                diffLabel = "Mudah";
+                badgeDiff.className = "px-3 py-1 rounded-full text-xs font-bold bg-yellow-100 text-yellow-700";
+            } else if (difficulty === 'medium') {
+                diffLabel = "Sedang";
+                badgeDiff.className = "px-3 py-1 rounded-full text-xs font-bold bg-blue-100 text-blue-700";
+            } else {
+                diffLabel = "Sulit";
+                badgeDiff.className = "px-3 py-1 rounded-full text-xs font-bold bg-red-100 text-red-700";
+            }
+            badgeDiff.innerText = diffLabel.toUpperCase();
+
+            // Generate Options
+            optionsContainer.innerHTML = '';
+            qData.options.forEach((opt, idx) => {
+                const btn = document.createElement('button');
+                btn.className = 'option-btn';
+                btn.innerHTML = opt; // Allow HTML for math symbols
+                btn.onclick = () => checkAnswer(idx, qData.answer, btn);
+                optionsContainer.appendChild(btn);
+            });
+
+            modal.style.display = 'flex';
+        }
+
+        function checkAnswer(selected, correct, btnElement) {
+            const btns = document.querySelectorAll('.option-btn');
+            
+            // Disable all buttons
+            btns.forEach(b => b.onclick = null);
+
+            if (selected === correct) {
+                btnElement.classList.add('correct');
+                score += currentFishPoints;
+                showFeedback(`Benar! +${currentFishPoints}`, 'text-green-400');
+                
+                // Remove fish permanently
+                fishes.splice(currentFishIndex, 1);
+                
+                // Update Fish Count
+                fishCount--;
+                document.getElementById('fish-count').innerText = fishCount;
+
+            } else {
+                btnElement.classList.add('wrong');
+                // Highlight correct
+                btns[correct].classList.add('correct');
+                showFeedback('Salah!', 'text-red-400');
+                
+                // Fish escapes (respawn elsewhere)
+                fishes[currentFishIndex].reset();
+            }
+
+            document.getElementById('score').innerText = score;
+
+            // Wait then resume
+            setTimeout(() => {
+                document.getElementById('question-modal').style.display = 'none';
+                
+                if (fishCount <= 0) {
+                    endGame();
+                } else {
+                    gameActive = true;
+                    animate();
+                }
+            }, 1500);
+        }
+
+        function showFeedback(text, colorClass) {
+            const msg = document.getElementById('feedback-msg');
+            msg.innerText = text;
+            msg.className = `text-4xl font-bold ${colorClass} drop-shadow-md`;
+            msg.style.opacity = 1;
+            setTimeout(() => {
+                msg.style.opacity = 0;
+            }, 1000);
+        }
+
+        function endGame() {
+            const modal = document.getElementById('end-modal');
+            const finalScore = document.getElementById('final-score');
+            const perfMsg = document.getElementById('performance-msg');
+            
+            finalScore.innerText = score;
+            
+            // Max score estimate: ~250ish
+            if (score >= 250) perfMsg.innerText = "Luar Biasa! Kamu Calon Insinyur Listrik! ⚡";
+            else if (score >= 150) perfMsg.innerText = "Hebat! Pemahamanmu sudah bagus.";
+            else perfMsg.innerText = "Tetap Semangat! Ayo belajar lagi tentang listrik.";
+
+            modal.style.display = 'flex';
+        }
+
+    </script>
+</body>
+</html>
